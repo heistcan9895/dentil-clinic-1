@@ -477,26 +477,9 @@ a[href="#contact"]:not(.group) span.block {
   transform: translate3d(0, 0, 0);
 }
 
-/* Animations for scrolling */
-@keyframes scrollVertical {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-50%);
-  }
-}
-
-.col-1 .testimonials-track {
-  animation: scrollVertical 15s linear infinite;
-}
-
-.col-2 .testimonials-track {
-  animation: scrollVertical 19s linear infinite;
-}
-
-.col-3 .testimonials-track {
-  animation: scrollVertical 17s linear infinite;
+/* Infinite scroll is handled by JS — no CSS animation needed */
+.testimonials-track {
+  animation: none !important;
 }
 
 
@@ -522,8 +505,8 @@ a[href="#contact"]:not(.group) span.block {
 }
 
 .testimonial-card:hover {
-  border-color: rgba(217, 117, 26, 0.2);
-  box-shadow: 0 10px 40px rgba(217, 117, 26, 0.05);
+  border-color: rgba(56, 189, 248, 0.2);
+  box-shadow: 0 10px 40px rgba(56, 189, 248, 0.05);
 }
 
 .testimonial-text {
@@ -940,6 +923,85 @@ a[href="#contact"]:not(.group) span.block {
       card.style.setProperty('--yp', yp);
     }
   });
+})();
+</script>
+
+<script>
+// ── Testimonials: pixel-perfect infinite vertical scroll ──────────────────
+(function () {
+  // Speed in px/second for each column
+  var speeds = { 'col-1': 42, 'col-2': 34, 'col-3': 38 };
+
+  function initColumn(col) {
+    var track = col.querySelector('.testimonials-track');
+    if (!track) return;
+
+    // We need exactly 2 identical halves inside the track.
+    // Measure the height of the FIRST half (original cards only).
+    var cards = track.children;
+    var half = Math.floor(cards.length / 2);
+    var halfH = 0;
+    for (var i = 0; i < half; i++) {
+      halfH += cards[i].offsetHeight + 24; // 24px gap
+    }
+    // Add gap at bottom of first half (padding-bottom: 24px already in CSS)
+
+    var cls = col.classList.contains('col-1') ? 'col-1'
+            : col.classList.contains('col-2') ? 'col-2' : 'col-3';
+    var speed = speeds[cls] || 40; // px per second
+
+    var y = 0;
+    var paused = false;
+    var lastTime = null;
+
+    // Pause on hover
+    col.addEventListener('mouseenter', function () { paused = true; });
+    col.addEventListener('mouseleave', function () { paused = false; });
+    col.addEventListener('touchstart', function () { paused = true; }, { passive: true });
+    col.addEventListener('touchend',   function () { paused = false; });
+
+    function tick(ts) {
+      if (lastTime !== null && !paused) {
+        var dt = (ts - lastTime) / 1000; // seconds
+        y += speed * dt;
+        // Once we've scrolled exactly one half, reset to 0 — seamless!
+        if (halfH > 0 && y >= halfH) {
+          y -= halfH;
+        }
+        track.style.transform = 'translate3d(0, -' + y.toFixed(2) + 'px, 0)';
+      }
+      lastTime = ts;
+      requestAnimationFrame(tick);
+    }
+
+    // Small delay so layout is fully painted before measuring
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        // Re-measure after fonts/images settle
+        halfH = 0;
+        for (var i = 0; i < half; i++) {
+          halfH += cards[i].offsetHeight + 24;
+        }
+        requestAnimationFrame(tick);
+      });
+    });
+  }
+
+  function initAll() {
+    var cols = document.querySelectorAll('.testimonials-column');
+    cols.forEach(function (col) {
+      // Only init visible columns
+      if (getComputedStyle(col).display !== 'none') {
+        initColumn(col);
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAll);
+  } else {
+    initAll();
+  }
 })();
 </script>  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
